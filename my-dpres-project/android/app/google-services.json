@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "11672612134",
+    "project_id": "disaster-preparedness-c0969",
+    "storage_bucket": "disaster-preparedness-c0969.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:11672612134:android:f614dafeaa0b02058725e7",
+        "android_client_info": {
+          "package_name": "indian.dpres"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAyhvE8EQkiyNjD-kbc_vNAaPe4MN_f-i8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
