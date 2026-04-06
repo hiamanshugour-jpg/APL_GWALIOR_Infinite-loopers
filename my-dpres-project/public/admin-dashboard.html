@@ -135,6 +135,27 @@
         .cmd-center { display: flex; gap: 1rem; margin-bottom: 1rem; background: #16213e; padding: 1rem; border-radius: 10px; border: 2px solid #e74c3c; box-shadow: 0 0 15px rgba(231,76,60,0.5); }
         .cmd-panel { flex: 1; background: #0f3460; padding: 1rem; border-radius: 8px; max-height: 400px; overflow-y: auto; }
         .cmd-panel.map-panel { flex: 2; overflow: hidden; padding: 0; min-height: 400px; }
+        #map-container {
+            position: relative;
+        }
+        .map-overlay-controls {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+        }
+        .map-overlay-controls .clear-btn {
+            background: rgba(231,76,60,0.95);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 14px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .map-overlay-controls .clear-btn:hover {
+            background: #c0392b;
+        }
         .sos-list-item { background: rgba(231,76,60,0.2); border-left: 4px solid #e74c3c; padding: 10px; margin-bottom: 10px; cursor: pointer; border-radius: 4px;}
         .sos-list-item:hover { background: rgba(231,76,60,0.4); }
         .circle-chart { width: 150px; height: 150px; border-radius: 50%; border: 15px solid #00adb5; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; margin: 2rem auto; position: relative; }
@@ -186,7 +207,12 @@
 
                 <!-- Right: Map -->
                 <div class="cmd-panel map-panel">
-                    <div id="dashboardMap"></div>
+                    <div id="map-container">
+                        <div class="map-overlay-controls">
+                            <button class="clear-btn" onclick="clearMapMarkers()">Clear Map Alerts</button>
+                        </div>
+                        <div id="dashboardMap"></div>
+                    </div>
                 </div>
             </div>
 
@@ -701,9 +727,13 @@
         // ==========================================
         let map;
         let markersLayer;
-        let lastCommandAlertCount = -1;
+        let lastCommandAlertCount = parseInt(sessionStorage.getItem('dashboardLastCommandAlertCount') || '-1', 10);
+        let lastCommandAlertIds = JSON.parse(sessionStorage.getItem('dashboardLastCommandAlertIds') || '[]');
+        let lastCommandAlertTimestamp = parseInt(sessionStorage.getItem('dashboardLastCommandAlertTimestamp') || '0', 10) || 0;
         let flashingTimeout = null;
         let lastAlertDataHash = '';
+        let mapMarkersCleared = sessionStorage.getItem('dashboardMarkersCleared') === 'true';
+        let mapMarkersClearedAt = parseInt(sessionStorage.getItem('dashboardMarkersClearedAt') || '0', 10) || 0;
 
         function initCommandCenter() {
             // Setup stats
@@ -716,10 +746,27 @@
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
             markersLayer = L.layerGroup().addTo(map);
 
+            window.clearMapMarkers = function() {
+                if (markersLayer) {
+                    markersLayer.clearLayers();
+                    mapMarkersCleared = true;
+                    mapMarkersClearedAt = Date.now();
+                    sessionStorage.setItem('dashboardMarkersCleared', 'true');
+                    sessionStorage.setItem('dashboardMarkersClearedAt', mapMarkersClearedAt.toString());
+                }
+            };
+
             if(window.db && window.firebase) {
                 try {
                 window.db.collection("live_sos_signals").orderBy("timestamp", "desc").onSnapshot(snapshot => {
                     const freshAlerts = [];
+                    const storedAlerts = JSON.parse(localStorage.getItem('sosAlerts') || '[]');
+                    const ackMap = {};
+                    storedAlerts.forEach(alert => {
+                        if (alert.id && alert.acknowledged) {
+                            ackMap[alert.id] = true;
+                        }
+                    });
                     snapshot.forEach(doc => {
                         let data = doc.data();
                         data.id = doc.id;
@@ -727,6 +774,9 @@
                             data.timestamp = data.timestamp.toDate().toISOString();
                         } else if (data.timestamp && data.timestamp.seconds) {
                             data.timestamp = new Date(data.timestamp.seconds * 1000).toISOString();
+                        }
+                        if (ackMap[data.id]) {
+                            data.acknowledged = true;
                         }
                         freshAlerts.push(data);
                     });
@@ -826,13 +876,40 @@
 
                 const alerts = JSON.parse(alertsStr);
                 
+                if (mapMarkersCleared && mapMarkersClearedAt > 0) {
+                    const newAlertSinceClear = alerts.some(alert => {
+                        const ts = alert.timestamp ? new Date(alert.timestamp).getTime() : 0;
+                        return ts > mapMarkersClearedAt;
+                    });
+                    if (newAlertSinceClear) {
+                        mapMarkersCleared = false;
+                        sessionStorage.removeItem('dashboardMarkersCleared');
+                        sessionStorage.removeItem('dashboardMarkersClearedAt');
+                    }
+                }
+
                 // Active count
                 const activeAlerts = alerts.filter(a => !a.acknowledged);
                 document.getElementById('activeSosCount').textContent = activeAlerts.length;
 
-                if (lastCommandAlertCount !== -1 && alerts.length > lastCommandAlertCount) {
+                const currentAlertIds = alerts.map(a => a.id).filter(Boolean);
+                const currentAlertTimestamp = alerts.reduce((latest, alert) => {
+                    const ts = alert.timestamp ? new Date(alert.timestamp).getTime() : 0;
+                    return !isNaN(ts) && ts > latest ? ts : latest;
+                }, 0);
+
+                let shouldSoundAlarm = false;
+                if (lastCommandAlertCount !== -1) {
+                    const addedIds = currentAlertIds.filter(id => !lastCommandAlertIds.includes(id));
+                    if (addedIds.length > 0) {
+                        shouldSoundAlarm = true;
+                    } else if (alerts.length > lastCommandAlertCount && currentAlertTimestamp > lastCommandAlertTimestamp) {
+                        shouldSoundAlarm = true;
+                    }
+                }
+
+                if (shouldSoundAlarm) {
                     startFlashing();
-                    // Announce the newest alert via voice
                     try {
                         const newestAlert = alerts.sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
                         if (newestAlert && !newestAlert.acknowledged) {
@@ -845,7 +922,13 @@
                         }
                     } catch(e) { console.error('Speech synthesis error:', e); }
                 }
+
                 lastCommandAlertCount = alerts.length;
+                lastCommandAlertIds = currentAlertIds;
+                lastCommandAlertTimestamp = currentAlertTimestamp;
+                sessionStorage.setItem('dashboardLastCommandAlertCount', lastCommandAlertCount.toString());
+                sessionStorage.setItem('dashboardLastCommandAlertIds', JSON.stringify(lastCommandAlertIds));
+                sessionStorage.setItem('dashboardLastCommandAlertTimestamp', lastCommandAlertTimestamp.toString());
 
                 if (alerts.length === 0) {
                     listContainer.innerHTML = '<p style="padding:10px;">No active signals.</p>';
@@ -881,8 +964,7 @@
                         };
                         listContainer.appendChild(div);
 
-                    // Marker
-                    if (pLat && pLng && !isNaN(pLat)) {
+                    if (!mapMarkersCleared && pLat && pLng && !isNaN(pLat)) {
                         const iconColor = isAck ? 'green' : 'red';
                         const svgIcon = L.divIcon({
                             className: 'custom-div-icon',
@@ -890,9 +972,9 @@
                             iconSize: [20, 20]
                         });
                         const marker = L.marker([pLat, pLng], {icon: svgIcon}).addTo(markersLayer);
-                        
-                        let audioHTML = alert.audioDataUrl 
-                            ? `<audio controls src="${alert.audioDataUrl}" style="width:100%; margin-top:5px; height:30px;"></audio>` 
+
+                        let audioHTML = alert.audioDataUrl
+                            ? `<audio controls src="${alert.audioDataUrl}" style="width:100%; margin-top:5px; height:30px;"></audio>`
                             : `<span style="color:#777; font-size:11px;">No Audio Sent</span>`;
 
                         const popupHTML = `
@@ -939,12 +1021,15 @@
             
             if(window.db) {
                 try {
-                    window.db.collection('live_sos_signals').where('id', '==', id).get().then(snapshot => {
-                        if(!snapshot.empty) {
-                            snapshot.docs[0].ref.update({ acknowledged: true });
-                        }
-                    });
-                } catch(e) { console.log(e); }
+                    window.db.collection('live_sos_signals').doc(id).update({ acknowledged: true })
+                        .catch(() => {
+                            window.db.collection('live_sos_signals').where('id', '==', id).get().then(snapshot => {
+                                if (!snapshot.empty) {
+                                    snapshot.docs[0].ref.update({ acknowledged: true });
+                                }
+                            }).catch(e => console.log('Firebase fallback update failed:', e));
+                        });
+                } catch(e) { console.log('Firebase update failed:', e); }
             }
 
             if(alertObj) {

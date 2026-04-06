@@ -267,12 +267,12 @@
     <script>
         // Gamification logic
         const userName = localStorage.getItem('userName') || 'guest';
-        const userXPKey = 'userXP_' + userName;
+        const userPointsKey = 'userPoints_' + userName;
         const badgesKey = 'badgesUnlocked_' + userName;
         const dailyQuizCompletedKey = 'dailyQuizCompleted_' + userName;
         const lastQuizDateKey = 'lastQuizDate_' + userName;
 
-        let userXP = parseInt(localStorage.getItem(userXPKey) || '0');
+        let userPoints = parseInt(localStorage.getItem(userPointsKey) || '0');
         let userLevel = 'Safety Rookie';
         let badgesUnlocked = JSON.parse(localStorage.getItem(badgesKey) || '[]');
         let dailyChallengeCompleted = localStorage.getItem('dailyChallengeCompleted_' + userName) === 'true';
@@ -296,7 +296,7 @@
                 studentName: userName,
                 score: score,
                 xpEarned: xpEarned,
-                totalXP: userXP,
+                totalXP: userPoints,
                 badges: badgesUnlocked.length,
                 date: today,
                 timestamp: new Date().getTime()
@@ -351,19 +351,19 @@
         ];
 
         function updateXP() {
-            const currentLevelIndex = levels.findIndex(level => userXP < level.xp) - 1;
+            const currentLevelIndex = levels.findIndex(level => userPoints < level.xp) - 1;
             userLevel = levels[Math.max(0, currentLevelIndex)].name;
             const nextLevelXP = levels[Math.min(levels.length - 1, currentLevelIndex + 1)].xp;
 
             document.getElementById('currentLevel').textContent = userLevel;
-            document.getElementById('currentXP').textContent = userXP;
+            document.getElementById('currentXP').textContent = userPoints;
             document.getElementById('nextLevelXP').textContent = nextLevelXP;
 
             const xpFill = document.getElementById('xpFill');
-            const progress = (userXP / nextLevelXP) * 100;
+            const progress = (userPoints / nextLevelXP) * 100;
             xpFill.style.width = Math.min(progress, 100) + '%';
 
-            document.getElementById('pointsDisplay').textContent = `Points: ${userXP}`;
+            document.getElementById('pointsDisplay').textContent = `Points: ${userPoints}`;
         }
 
         function unlockBadge(badgeType) {
@@ -410,7 +410,7 @@
             
             // If current user hasn't played daily quiz yet but has XP
             if (!userMap[userName]) {
-                userMap[userName] = { name: userName + ' (You)', xp: userXP, avatar: userName.charAt(0) || 'Y' };
+                userMap[userName] = { name: userName + ' (You)', xp: userPoints, avatar: userName.charAt(0) || 'Y' };
             } else {
                 userMap[userName].name += ' (You)';
             }
@@ -505,9 +505,9 @@
             quizCompleted = true;
             dailyQuizCompleted = true;
             const xpEarned = quizScore * 5; 
-            userXP += xpEarned;
+            userPoints += xpEarned;
             
-            localStorage.setItem(userXPKey, userXP.toString());
+            localStorage.setItem(userPointsKey, userPoints.toString());
             localStorage.setItem(dailyQuizCompletedKey, 'true');
             localStorage.setItem(lastQuizDateKey, today);
 

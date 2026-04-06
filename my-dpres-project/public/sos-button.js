@@ -1,4 +1,17 @@
 document.addEventListener('DOMContentLoaded', () => {
+    // Unified SOS triggers for students
+    window.triggerVoiceSOS = function() {
+        // Trigger voice recording SOS
+        const description = "Voice emergency recorded by student";
+        const department = "All";
+        sendSosAlert(description, department, "Voice-Recording");
+    };
+
+    window.triggerTextSOS = function() {
+        // Show the SOS modal for text input
+        showModal(document.getElementById('sos-modal'));
+    };
+
     // Create floating SOS button
     const sosButton = document.createElement('button');
     sosButton.id = 'floating-sos-button';
@@ -59,8 +72,8 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
     document.body.appendChild(simulatorPanel);
 
-    // Common Sense Check: Government doesn't need SOS button, they read it!
-    if (localStorage.getItem('userRole') === 'Government') {
+    // Common Sense Check: Government doesn't need SOS button, they read it! Students use unified button
+    if (localStorage.getItem('userRole') === 'Government' || localStorage.getItem('userRole') === 'Student') {
         sosButton.style.display = 'none';
         simulatorPanel.style.display = 'none';
     }
@@ -313,11 +326,169 @@ document.addEventListener('DOMContentLoaded', () => {
 
         alert(`${triggerType} ALERT SENT TO: ${targetDepartment}\nLocation: ${alertObj.location}\nRisk: ${selectedRisk}`);
 
+        // For students, show the tracking map after sending SOS
+        if (senderRole === 'Student') {
+            showStudentTrackingMap(lat, lng);
+        }
+
         // Refresh Map logic if mapped script exists
         if (typeof window.refreshSOSMarkers === 'function') window.refreshSOSMarkers();
 
         // Clear modal description
         const descElement = document.getElementById('sos-description');
         if (descElement) descElement.value = '';
+    }
+
+    // Function to show student tracking map
+    function showStudentTrackingMap(studentLat, studentLng) {
+        // Hide features grid and show map container
+        const featuresGrid = document.querySelector('.features-grid');
+        const mapContainer = document.getElementById('student-map-container');
+        
+        if (featuresGrid) featuresGrid.style.display = 'none';
+        if (mapContainer) mapContainer.style.display = 'block';
+
+        // Scroll to the map
+        mapContainer.scrollIntoView({ behavior: 'smooth' });
+
+        // Initialize map
+        const map = L.map('tracking-map').setView([studentLat, studentLng], 15);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Add student location marker
+        const studentMarker = L.marker([studentLat, studentLng]).addTo(map)
+            .bindPopup('📍 Your Location')
+            .openPopup();
+
+        // Simulate emergency vehicles with road-following routes
+        const policeStart = [studentLat + 0.01, studentLng + 0.012];
+        const ambulanceStart = [studentLat - 0.01, studentLng - 0.012];
+        const studentEnd = [studentLat, studentLng];
+
+        // Get routes for vehicles (simulated road paths)
+        const policeRoute = getSimulatedRoute(policeStart, studentEnd, 0.0018);
+        const ambulanceRoute = getSimulatedRoute(ambulanceStart, studentEnd, 0.0015);
+
+        // Create vehicle markers
+        const policeMarker = L.marker(policeRoute[0], {
+            icon: L.divIcon({
+                html: '🚓',
+                className: 'vehicle-icon',
+                iconSize: [30, 30]
+            })
+        }).addTo(map).bindPopup('🚓 Police - Responding');
+
+        const ambulanceMarker = L.marker(ambulanceRoute[0], {
+            icon: L.divIcon({
+                html: '🚑',
+                className: 'vehicle-icon',
+                iconSize: [30, 30]
+            })
+        }).addTo(map).bindPopup('🚑 Ambulance - Responding');
+
+        // Draw routes on map with better styling
+        if (policeRoute.length > 1) {
+            L.polyline(policeRoute, {
+                color: '#007bff', 
+                weight: 4, 
+                opacity: 0.8,
+                dashArray: '8, 8' // Dashed line for police route
+            }).addTo(map);
+        }
+        if (ambulanceRoute.length > 1) {
+            L.polyline(ambulanceRoute, {
+                color: '#dc3545', 
+                weight: 4, 
+                opacity: 0.8,
+                dashArray: '5, 12' // Different dash pattern for ambulance
+            }).addTo(map);
+        }
+
+        // Animate vehicles along routes
+        animateVehicleAlongRoute(policeMarker, policeRoute, 'police');
+        animateVehicleAlongRoute(ambulanceMarker, ambulanceRoute, 'ambulance');
+    }
+
+    // Function to get simulated road route (creates curved path that looks like roads)
+    function getSimulatedRoute(start, end, curveStrength = 0.0018) {
+        const [startLat, startLng] = start;
+        const [endLat, endLng] = end;
+        
+        const points = [];
+        const numPoints = 30; // More points for smoother road curves
+        
+        for (let i = 0; i <= numPoints; i++) {
+            const t = i / numPoints;
+            const ease = t * t * (3 - 2 * t); // smooth ease in/out
+
+            // Create a gentle curved route
+            const lat = startLat + (endLat - startLat) * ease + Math.sin(t * Math.PI) * curveStrength;
+            const lng = startLng + (endLng - startLng) * ease + Math.cos(t * Math.PI * 1.2) * curveStrength;
+
+            points.push([lat, lng]);
+        }
+        
+        return points;
+    }
+
+    // Function to animate vehicle along route
+    function animateVehicleAlongRoute(marker, route, vehicleType) {
+        if (route.length < 2) return;
+
+        let currentSegment = 0;
+        let progressInSegment = 0;
+        const segmentsPerSecond = 0.5; // Speed control
+        
+        const interval = setInterval(() => {
+            if (currentSegment < route.length - 1) {
+                const startPoint = route[currentSegment];
+                const endPoint = route[currentSegment + 1];
+                
+                // Interpolate between current segment points
+                const lat = startPoint[0] + (endPoint[0] - startPoint[0]) * progressInSegment;
+                const lng = startPoint[1] + (endPoint[1] - startPoint[1]) * progressInSegment;
+                
+                marker.setLatLng([lat, lng]);
+                
+                progressInSegment += segmentsPerSecond / 10; // Smooth movement
+                
+                if (progressInSegment >= 1) {
+                    progressInSegment = 0;
+                    currentSegment++;
+                }
+                
+                // Calculate remaining distance and ETA
+                const remainingSegments = (route.length - 1 - currentSegment) + (1 - progressInSegment);
+                const etaMinutes = Math.max(1, Math.ceil(remainingSegments / segmentsPerSecond / 6)); // Convert to minutes
+                
+                const etaElement = document.getElementById(`${vehicleType}-eta`);
+                if (etaElement) {
+                    const label = vehicleType === 'police' ? '🚓 Police' : '🚑 Ambulance';
+                    etaElement.textContent = `${label}: ${etaMinutes} min`;
+                }
+            } else {
+                // Arrived
+                clearInterval(interval);
+                const etaElement = document.getElementById(`${vehicleType}-eta`);
+                if (etaElement) {
+                    const label = vehicleType === 'police' ? '🚓 Police' : '🚑 Ambulance';
+                    etaElement.textContent = `${label}: Arrived`;
+                }
+            }
+        }, 100); // Update every 100ms for smooth animation
+    }
+
+    // Helper function to calculate route distance
+    function calculateRouteDistance(route) {
+        let distance = 0;
+        for (let i = 1; i < route.length; i++) {
+            const [lat1, lng1] = route[i-1];
+            const [lat2, lng2] = route[i];
+            distance += Math.sqrt((lat2 - lat1)**2 + (lng2 - lng1)**2);
+        }
+        return distance;
     }
 });

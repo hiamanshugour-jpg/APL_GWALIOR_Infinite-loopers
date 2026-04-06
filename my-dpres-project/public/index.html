@@ -9,6 +9,10 @@
     <link rel="stylesheet" href="signin.css" />
     <link rel="stylesheet" href="login.css" />
     
+    <!-- Leaflet Map CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
     <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-firestore-compat.js"></script>
@@ -73,6 +77,17 @@
     <section class="features" id="features">
         <div class="container">
             <h2 class="section-title">Comprehensive Disaster Education Platform</h2>
+            
+            <!-- Student Tracking Map Container -->
+            <div id="student-map-container" style="display: none; width: 100%; margin-top: 2rem;">
+                <h3 style="color: white; text-align: center; margin-bottom: 1rem;">🚨 Live Emergency Response Tracking</h3>
+                <div id="tracking-map" style="width: 100%; height: 500px; border-radius: 8px;"></div>
+                <div id="eta-info" style="color: white; text-align: center; margin-top: 10px; font-size: 18px; display: grid; gap: 8px;">
+                    <div id="police-eta">🚓 Police: Calculating...</div>
+                    <div id="ambulance-eta">🚑 Ambulance: Calculating...</div>
+                </div>
+            </div>
+            
             <div class="features-grid">
                 <a href="learning-modules.html" class="feature-card"
                     style="text-decoration: none; color: inherit; display: block;">
@@ -253,7 +268,7 @@
     <!-- Contact Directory -->
     <section class="contacts" id="contact">
         <div class="container">
-            <h2 class="section-title">Emergency Contact Directory</h2>
+            <h2 class="section-title"><span class="blinking-emoji">🚨</span>Emergency Contact Directory<span class="blinking-emoji">🚨</span></h2>
 
             <!-- Voice SOS Feature -->
             <div style="background: linear-gradient(135deg, #e74c3c, #c0392b); border-radius: 12px; padding: 20px; text-align: center; color: white; display: flex; align-items: center; justify-content: center; max-width: 600px; margin: 0 auto 30px auto; cursor: pointer; box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4); border: 2px solid #ff7979; transition: transform 0.2s;"
@@ -270,7 +285,7 @@
                 <div class="contact-card">
                     <div class="contact-icon">🚨</div>
                     <h3>Emergency Services</h3>
-                    <p><strong>Police:</strong> 100</p>
+                    <p style="color: #ff4d4f;"><strong>Police:</strong> 112</p>
                     <p><strong>Fire:</strong> 101</p>
                     <p><strong>Ambulance:</strong> 108</p>
                     <p><strong>Disaster Helpline:</strong> 1078</p>
@@ -278,23 +293,23 @@
                 <div class="contact-card">
                     <div class="contact-icon">🏥</div>
                     <h3>Medical Emergency</h3>
-                    <p><strong>Nearest Hospital:</strong><br>City General Hospital</p>
-                    <p><strong>Phone:</strong> +91-22-2567-8900</p>
-                    <p><strong>Distance:</strong> 2.3 km</p>
+                    <p style="color: #ff4d4f;"><strong>Nearest Hospital:</strong><br>City General Hospital</p>
+                    <p style="color: #ff4d4f;"><strong>Phone:</strong> +91-22-2567-8900</p>
+                    <!-- <p><strong>Distance:</strong> 2.3 km</p> -->
                 </div>
                 <div class="contact-card">
                     <div class="contact-icon">🏫</div>
                     <h3>School Emergency Team</h3>
-                    <p><strong>Principal:</strong> +91-98765-43210</p>
-                    <p><strong>Safety Officer:</strong> +91-98765-43211</p>
-                    <p><strong>Security:</strong> +91-98765-43212</p>
+                    <p style="color: #ff4d4f;"><strong>Principal:</strong> +91-98765-43210</p>
+                    <p style="color: #ff4d4f;"><strong>Safety Officer:</strong> +91-98765-43211</p>
+                    <p style="color: #ff4d4f;"><strong>Security:</strong> +91-98765-43212</p>
                 </div>
                 <div class="contact-card">
                     <div class="contact-icon">🌪️</div>
                     <h3>Disaster Management</h3>
-                    <p><strong>State Control Room:</strong><br>+91-22-2202-0001</p>
-                    <p><strong>NDMA Helpline:</strong> 1078</p>
-                    <p><strong>Local Coordinator:</strong> +91-98765-43213</p>
+                    <p style="color: #ff4d4f;"><strong>State Control Room:</strong><br>+91-22-2202-0001</p>
+                    <p style="color: #ff4d4f;"><strong>NDMA Helpline:</strong> 1078</p>
+                    <p style="color: #ff4d4f;"><strong>Local Coordinator:</strong> +91-98765-43213</p>
                 </div>
             </div>
         </div>
@@ -398,6 +413,42 @@
             100% {
                 box-shadow: 0 0 0 20px rgba(243, 156, 18, 0);
                 transform: scale(1.1);
+            }
+        }
+
+        .blinking-emoji {
+            display: inline-block;
+            color: #ff4d4f;
+            text-shadow: 0 0 8px rgba(255, 77, 79, 0.8);
+            animation: blinkSides 1.2s infinite ease-in-out;
+        }
+
+        @keyframes blinkSides {
+            0%, 100% {
+                opacity: 1;
+                transform: translateX(0);
+                text-shadow: 0 0 18px rgba(255, 77, 79, 0.95), 0 0 40px rgba(255, 77, 79, 0.6);
+            }
+            50% {
+                opacity: 0.2;
+                transform: translateX(6px);
+                text-shadow: 0 0 6px rgba(255, 77, 79, 0.4);
+            }
+        }
+
+        .animated-sos-heading {
+            color: #ffdd57;
+            display: inline-block;
+            text-shadow: 0 0 14px rgba(255, 221, 87, 0.9);
+            animation: sosSlide 3s infinite ease-in-out;
+        }
+
+        @keyframes sosSlide {
+            0%, 100% {
+                transform: translateX(18px);
+            }
+            50% {
+                transform: translateX(-18px);
             }
         }
 
@@ -505,6 +556,43 @@
     <!-- Modals Container -->
     <div id="modals-container"></div>
 
+    <!-- Video Modal for Simulations -->
+    <div id="video-modal" class="modal" style="display: none;">
+        <div class="modal-content video-modal-content">
+            <span id="close-video-modal" class="close" style="position: absolute; top: 10px; right: 20px; font-size: 30px; cursor: pointer; color: white;">&times;</span>
+            <h2 id="video-modal-title" style="color: white; text-align: center; margin-bottom: 20px;">Disaster Simulation Video</h2>
+            <div id="video-container" style="width: 100%; height: 400px;">
+                <iframe id="simulation-video" width="100%" height="100%" src="" frameborder="0" allowfullscreen></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Tracking Map Modal -->
+    <div id="student-tracking-map-modal" class="modal" style="display: none;">
+        <div class="modal-content map-modal-content">
+            <span id="close-map-modal" class="close" style="position: absolute; top: 10px; right: 20px; font-size: 30px; cursor: pointer; color: white;">&times;</span>
+            <h2 style="color: white; text-align: center; margin-bottom: 20px;">Live Emergency Response Tracking</h2>
+            <div id="tracking-map-modal" style="width: 100%; height: 500px; border-radius: 8px;"></div>
+            <div id="eta-info-modal" style="color: white; text-align: center; margin-top: 10px; font-size: 18px;">
+                <div id="police-eta-modal">🚓 Police: Calculating...</div>
+                <div id="ambulance-eta-modal">🚑 Ambulance: Calculating...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Emergency Action Panel Modal -->
+    <div id="emergency-action-modal" class="modal" style="display: none;">
+        <div class="modal-content emergency-modal-content">
+            <span id="close-emergency-modal" class="close" style="position: absolute; top: 10px; right: 20px; font-size: 30px; cursor: pointer; color: white;">&times;</span>
+            <h2 class="animated-sos-heading" style="text-align: center; margin-bottom: 20px;">Emergency SOS - Voice & Text</h2>
+            <p style="color: #ff6b6b; text-align: center; margin-bottom: 20px;">Record a voice message or send text SOS to emergency services.</p>
+            <div style="display: flex; flex-direction: column; gap: 15px;">
+                <button id="voice-record-btn" class="btn" style="background: #3498db; padding: 15px; font-size: 18px;">🎤 Record Voice Message</button>
+                <button id="text-sos-btn" class="btn" style="background: #e74c3c; padding: 15px; font-size: 18px;">📝 Send Text SOS</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // Smooth scrolling for navigation links
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
@@ -550,15 +638,66 @@
             document.getElementById(modalId).style.display = 'none';
         }
 
+        // Close video modal
+        document.getElementById('close-video-modal').addEventListener('click', () => {
+            document.getElementById('video-modal').style.display = 'none';
+            document.getElementById('simulation-video').src = '';
+        });
+
+        // Close map modal
+        // document.getElementById('close-map-modal').addEventListener('click', () => {
+        //     document.getElementById('student-tracking-map-modal').style.display = 'none';
+        // });
+
+        // Close emergency modal
+        document.getElementById('close-emergency-modal').addEventListener('click', () => {
+            document.getElementById('emergency-action-modal').style.display = 'none';
+        });
+
+        // Emergency Action Panel
+        function showEmergencyActionPanel() {
+            document.getElementById('emergency-action-modal').style.display = 'flex';
+        }
+
+        // Handle voice record button
+        document.getElementById('voice-record-btn').addEventListener('click', () => {
+            document.getElementById('emergency-action-modal').style.display = 'none';
+            // Trigger voice recording and SOS sending
+            // This will be handled by modifying sos-button.js
+            if (typeof window.triggerVoiceSOS === 'function') {
+                window.triggerVoiceSOS();
+            } else {
+                alert('Voice SOS functionality not available');
+            }
+        });
+
+        // Handle text SOS button
+        document.getElementById('text-sos-btn').addEventListener('click', () => {
+            document.getElementById('emergency-action-modal').style.display = 'none';
+            // Trigger text SOS modal
+            if (typeof window.triggerTextSOS === 'function') {
+                window.triggerTextSOS();
+            } else {
+                alert('Text SOS functionality not available');
+            }
+        });
+
         // Simulation functions
         function startSimulation(type) {
-            const simulations = {
+            const videos = {
+                earthquake: 'https://www.youtube.com/embed/dQw4w9WgXcQ', // Placeholder - replace with actual educational video
+                fire: 'https://www.youtube.com/embed/dQw4w9WgXcQ', // Placeholder
+                flood: 'https://www.youtube.com/embed/dQw4w9WgXcQ' // Placeholder
+            };
+            const titles = {
                 earthquake: 'Earthquake Response Simulation',
                 fire: 'Fire Emergency Simulation',
                 flood: 'Flood Response Simulation'
             };
 
-            alert(`Starting ${simulations[type]}...\n\nThis would launch the interactive virtual drill environment where students can practice emergency procedures safely.`);
+            document.getElementById('video-modal-title').textContent = titles[type];
+            document.getElementById('simulation-video').src = videos[type];
+            document.getElementById('video-modal').style.display = 'flex';
         }
 
         // Close modal when clicking outside
@@ -655,13 +794,18 @@
         }
 
         function awardDailyLoginPoints() {
+            const userName = localStorage.getItem('userName') || 'guest';
+            const userRole = localStorage.getItem('userRole') || 'Student';
+            if (userRole !== 'Student') return;
+
             const today = new Date().toDateString();
-            const lastLogin = localStorage.getItem('lastLoginDate');
+            const lastLoginKey = 'lastLoginDate_' + userName;
+            const lastLogin = localStorage.getItem(lastLoginKey);
             if (lastLogin !== today) {
                 const currentPoints = getPoints();
-                setPoints(currentPoints + 5);
-                localStorage.setItem('lastLoginDate', today);
-                alert('Daily login bonus: +5 points!');
+                setPoints(currentPoints + 10);
+                localStorage.setItem(lastLoginKey, today);
+                alert('Daily login bonus: +10 points!');
             }
         }
 
@@ -774,6 +918,10 @@
 
             const userRole = localStorage.getItem('userRole') || 'Student'; // Default to Student
 
+            if (userRole === 'Student') {
+                awardDailyLoginPoints();
+            }
+
             // Show Role in Navigation
             const roleBadge = document.createElement('span');
             roleBadge.className = 'btn';
@@ -803,8 +951,9 @@
                 const dashboardSection = document.getElementById('dashboard');
                 if (dashboardSection) dashboardSection.style.display = 'none';
 
-                const simulationSection = document.getElementById('simulation');
-                if (simulationSection) simulationSection.style.display = 'none';
+                // Show simulation section for students
+                // const simulationSection = document.getElementById('simulation');
+                // if (simulationSection) simulationSection.style.display = 'none';
 
                 const alertSection = document.querySelector('.alert-system');
                 if (alertSection) alertSection.style.display = 'none';
@@ -812,6 +961,23 @@
                 // Hide Emergency Contacts card from students
                 const emergencyContactsCard = document.querySelector('a[href="emergency-contacts.html"].feature-card');
                 if (emergencyContactsCard) emergencyContactsCard.style.display = 'none';
+
+                // Hide separate floating buttons for students, add unified SOS button
+                const floatingVoiceBtn = document.getElementById('floatingVoiceBtn');
+                if (floatingVoiceBtn) floatingVoiceBtn.style.display = 'none';
+
+                // Add unified SOS button for students
+                const unifiedSosBtn = document.createElement('button');
+                unifiedSosBtn.id = 'unified-sos-button';
+                unifiedSosBtn.title = 'Emergency SOS - Voice & Text';
+                unifiedSosBtn.innerHTML = '🚨 SOS';
+                document.body.appendChild(unifiedSosBtn);
+
+                // Add click handler for unified button
+                unifiedSosBtn.addEventListener('click', () => {
+                    // Trigger the unified emergency action panel
+                    showEmergencyActionPanel();
+                });
             } else if (userRole === 'Government') {
                 // Government user gets extra map link
                 const ul = document.querySelector('.nav-links');

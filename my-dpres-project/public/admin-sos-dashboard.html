@@ -66,6 +66,33 @@
             box-shadow: 0 4px 10px rgba(0,0,0,0.2);
             margin-bottom: 20px;
             border: 2px solid #cbd5e1;
+            position: relative;
+        }
+        .map-overlay-controls {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+        .map-overlay-controls .clear-btn {
+            background: rgba(231, 76, 60, 0.95);
+            color: white;
+            border-radius: 8px;
+            padding: 10px 14px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .map-overlay-controls .clear-btn:hover {
+            background: #c0392b;
+        }
+        #map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
         }
         #map {
             width: 100%;
@@ -121,13 +148,15 @@
     <div class="header-bar">
         <h1>🚨 Live Emergency Map (Government Control Room)</h1>
         <div class="nav-controls">
-            <button class="clear-btn" onclick="clearAlerts()">Clear All Alerts</button>
             <a href="index.html">Back to Main System</a>
         </div>
     </div>
 
     <!-- Map Section -->
     <div id="map-container">
+        <div class="map-overlay-controls">
+            <button class="clear-btn" onclick="clearMapMarkers()">Clear Map Alerts</button>
+        </div>
         <div id="map"></div>
     </div>
 
@@ -173,6 +202,10 @@
 
         const SOS_ALERTS_KEY = 'sosAlerts';
         let lastAlertCount = -1;
+        let lastAlertTimestamp = 0;
+        let lastAlertIds = [];
+        let suppressMapMarkers = false;
+        let suppressedAlertCount = 0;
 
         // Alarm Function for Government
         function playGovernmentAlarm() {
@@ -199,10 +232,32 @@
             const alerts = JSON.parse(localStorage.getItem(SOS_ALERTS_KEY) || '[]');
             
             // Check for new alerts to trigger alarm
-            if (lastAlertCount !== -1 && alerts.length > lastAlertCount) {
+            const currentAlertIds = alerts.map(alert => alert.id).filter(Boolean);
+            const latestAlertTime = alerts.reduce((latest, alert) => {
+                const ts = alert.timestamp ? new Date(alert.timestamp).getTime() : 0;
+                return !isNaN(ts) && ts > latest ? ts : latest;
+            }, 0);
+
+            let shouldPlayAlarm = false;
+            if (lastAlertCount !== -1) {
+                if (alerts.length > lastAlertCount) {
+                    const addedAlertIds = currentAlertIds.filter(id => !lastAlertIds.includes(id));
+                    shouldPlayAlarm = addedAlertIds.length > 0;
+                } else if (alerts.length === lastAlertCount) {
+                    const addedAlertIds = currentAlertIds.filter(id => !lastAlertIds.includes(id));
+                    shouldPlayAlarm = addedAlertIds.length > 0 || latestAlertTime > lastAlertTimestamp;
+                } else if (latestAlertTime > lastAlertTimestamp) {
+                    shouldPlayAlarm = true;
+                }
+            }
+
+            if (shouldPlayAlarm) {
                 playGovernmentAlarm();
             }
+
             lastAlertCount = alerts.length;
+            lastAlertTimestamp = latestAlertTime;
+            lastAlertIds = currentAlertIds;
 
             if (alerts.length === 0) {
                 container.innerHTML = '<p>No active emergencies.</p>';
@@ -211,6 +266,13 @@
 
             // We will collect all markers to adjust map bounds
             const bounds = [];
+
+            // If the map was cleared and there are no new alerts, keep markers hidden
+            const shouldRenderMarkers = !(suppressMapMarkers && alerts.length === suppressedAlertCount);
+            if (!shouldRenderMarkers && alerts.length > 0) {
+                // Keep map cleared until new alert arrives
+                markersLayer.clearLayers();
+            }
 
             // Sort alerts by newest first
             alerts.sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp)).forEach(alert => {
@@ -225,10 +287,11 @@
 
                 // Plot on Map Focus
                 if (pLat && pLng && !isNaN(pLat) && !isNaN(pLng)) {
-                    const icon = getCustomIcon(alert.targetDepartment || 'All');
-                    const marker = L.marker([pLat, pLng], {icon}).addTo(markersLayer);
-                    
-                    const popupHTML = `
+                    if (shouldRenderMarkers) {
+                        const icon = getCustomIcon(alert.targetDepartment || 'All');
+                        const marker = L.marker([pLat, pLng], {icon}).addTo(markersLayer);
+                        
+                        const popupHTML = `
                         <strong>${alert.triggerType || 'Manual SOS'}</strong><br/>
                         <b>From:</b> ${alert.senderName || alert.senderEmail || 'Unknown User'} (${alert.senderRole || 'User'})<br/>
                         <b>Phone:</b> ${alert.senderPhone || 'N/A'}<br/>
@@ -238,8 +301,9 @@
                         <p style="color:red; font-size:11px;">${alert.description || 'No description provided'}</p>
                         ${alert.audioDataUrl ? `<audio controls src="${alert.audioDataUrl}" style="width:100%; margin-top:5px; height:30px;"></audio>` : `<div style="color:#777; font-size:11px;">No Audio Sent</div>`}
                     `;
-                    marker.bindPopup(popupHTML);
-                    bounds.push([pLat, pLng]);
+                        marker.bindPopup(popupHTML);
+                        bounds.push([pLat, pLng]);
+                    }
                 }
 
                 // Render Card
@@ -268,17 +332,18 @@
             });
 
             // Auto fit map bounds if there are markers
-            if (bounds.length > 0) {
+            if (bounds.length > 0 && shouldRenderMarkers) {
                 map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
             }
         }
 
-        // Clear Alerts
-        window.clearAlerts = function() {
-            if(confirm("Are you sure you want to clear all emergency logs?")) {
-                localStorage.removeItem(SOS_ALERTS_KEY);
-                lastAlertCount = 0;
-                refreshSOSMarkers();
+        // Clear Map Markers only
+        window.clearMapMarkers = function() {
+            if (confirm("Clear only map alerts? This will remove markers from the map but keep the alert list.")) {
+                const alerts = JSON.parse(localStorage.getItem(SOS_ALERTS_KEY) || '[]');
+                suppressMapMarkers = true;
+                suppressedAlertCount = alerts.length;
+                markersLayer.clearLayers();
             }
         }
 
