@@ -647,9 +647,14 @@
 
         document.addEventListener('DOMContentLoaded', initDashboard);
 
-        // Alert Statistics Implementation
         function loadAlertStatistics() {
-            const alerts = JSON.parse(localStorage.getItem('sosAlerts') || '[]');
+            let alerts = [];
+            try {
+                alerts = JSON.parse(localStorage.getItem('sosAlerts') || '[]');
+                if (!Array.isArray(alerts)) alerts = [];
+            } catch(e) {
+                alerts = [];
+            }
             const now = new Date();
             const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
@@ -759,17 +764,30 @@
             if(window.db && window.firebase) {
                 try {
                 window.db.collection("live_sos_signals").orderBy("timestamp", "desc").onSnapshot(snapshot => {
-                    const freshAlerts = [];
-                    const storedAlerts = JSON.parse(localStorage.getItem('sosAlerts') || '[]');
+                    let storedAlerts = [];
+                    try {
+                        storedAlerts = JSON.parse(localStorage.getItem('sosAlerts') || '[]');
+                        if (!Array.isArray(storedAlerts)) storedAlerts = [];
+                    } catch(e) {
+                        storedAlerts = [];
+                    }
                     const ackMap = {};
                     storedAlerts.forEach(alert => {
-                        if (alert.id && alert.acknowledged) {
+                        if (alert && alert.id && alert.acknowledged) {
                             ackMap[alert.id] = true;
                         }
                     });
+                    
+                    const alertsMap = {};
+                    storedAlerts.forEach(alert => {
+                        if (alert && alert.id) {
+                            alertsMap[alert.id] = alert;
+                        }
+                    });
+
                     snapshot.forEach(doc => {
                         let data = doc.data();
-                        data.id = doc.id;
+                        data.id = doc.id || data.id;
                         if (data.timestamp && typeof data.timestamp.toDate === 'function') {
                             data.timestamp = data.timestamp.toDate().toISOString();
                         } else if (data.timestamp && data.timestamp.seconds) {
@@ -778,8 +796,12 @@
                         if (ackMap[data.id]) {
                             data.acknowledged = true;
                         }
-                        freshAlerts.push(data);
+                        alertsMap[data.id] = data;
                     });
+
+                    const freshAlerts = Object.values(alertsMap);
+                    freshAlerts.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
                     // Store as string exactly how local fallback expected to reuse rendering logic completely
                     localStorage.setItem('sosAlerts', JSON.stringify(freshAlerts));
                     refreshCommandCenter();
@@ -1021,7 +1043,13 @@
         }
 
         window.parentSMS = function(id) {
-            const alerts = JSON.parse(localStorage.getItem('sosAlerts') || '[]');
+            let alerts = [];
+            try {
+                alerts = JSON.parse(localStorage.getItem('sosAlerts') || '[]');
+                if (!Array.isArray(alerts)) alerts = [];
+            } catch(e) {
+                alerts = [];
+            }
             const alert = alerts.find(a => a.id === id);
             if(alert) {
                 window.alert(`Parent Info:\n${alert.senderParentDetails}\n\n[SIMULATION] Dispatching SMS to Parents... SMS Sent.`);
@@ -1029,7 +1057,13 @@
         }
 
         window.confirmSOS = function(id) {
-            const alerts = JSON.parse(localStorage.getItem('sosAlerts') || '[]');
+            let alerts = [];
+            try {
+                alerts = JSON.parse(localStorage.getItem('sosAlerts') || '[]');
+                if (!Array.isArray(alerts)) alerts = [];
+            } catch(e) {
+                alerts = [];
+            }
             const alertObj = alerts.find(a => a.id === id);
             
             if(window.db) {

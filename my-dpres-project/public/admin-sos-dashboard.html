@@ -350,17 +350,35 @@
         // Setup Firebase Real-time sync for Government Map
         if (window.db) {
             window.db.collection("live_sos_signals").orderBy("timestamp", "desc").onSnapshot(snapshot => {
-                const freshAlerts = [];
+                let storedAlerts = [];
+                try {
+                    storedAlerts = JSON.parse(localStorage.getItem(SOS_ALERTS_KEY) || '[]');
+                    if (!Array.isArray(storedAlerts)) storedAlerts = [];
+                } catch(e) {
+                    storedAlerts = [];
+                }
+
+                const alertsMap = {};
+                storedAlerts.forEach(alert => {
+                    if (alert && alert.id) {
+                        alertsMap[alert.id] = alert;
+                    }
+                });
+
                 snapshot.forEach(doc => {
                     let data = doc.data();
-                    data.id = doc.id;
+                    data.id = doc.id || data.id;
                     if (data.timestamp && typeof data.timestamp.toDate === 'function') {
                         data.timestamp = data.timestamp.toDate().toISOString();
                     } else if (data.timestamp && data.timestamp.seconds) {
                         data.timestamp = new Date(data.timestamp.seconds * 1000).toISOString();
                     }
-                    freshAlerts.push(data);
+                    alertsMap[data.id] = data;
                 });
+
+                const freshAlerts = Object.values(alertsMap);
+                freshAlerts.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
                 localStorage.setItem(SOS_ALERTS_KEY, JSON.stringify(freshAlerts));
                 refreshSOSMarkers();
             }, error => {
