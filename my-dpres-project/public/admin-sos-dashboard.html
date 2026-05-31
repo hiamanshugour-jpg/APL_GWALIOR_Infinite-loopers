@@ -363,11 +363,24 @@
                 });
                 localStorage.setItem(SOS_ALERTS_KEY, JSON.stringify(freshAlerts));
                 refreshSOSMarkers();
+            }, error => {
+                console.log('Firebase SOS sync failed, using local storage fallback:', error);
+                refreshSOSMarkers();
+                if (!window.fallbackInterval) {
+                    window.fallbackInterval = setInterval(refreshSOSMarkers, 3000);
+                }
             });
         } else {
             // Fallback interval if Firebase fails to load
             setInterval(refreshSOSMarkers, 3000);
         }
+
+        // Cross-tab real-time sync via HTML5 Storage Event
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'sosAlerts') {
+                refreshSOSMarkers();
+            }
+        });
 
         document.addEventListener('DOMContentLoaded', refreshSOSMarkers);
     </script>

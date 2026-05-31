@@ -312,7 +312,7 @@
                 </div>
             </div>
             <h3>Recent Alerts</h3>
-            <table id="recentAlertsTable">
+            <table id="recentAlertsTable"> 
                 <thead>
                     <tr>
                         <th>Time</th>
@@ -323,7 +323,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <!-- Populated by JS -->
+                    <!-- Populated by JSv -->
                 </tbody>
             </table>
         </section>
@@ -783,11 +783,19 @@
                     // Store as string exactly how local fallback expected to reuse rendering logic completely
                     localStorage.setItem('sosAlerts', JSON.stringify(freshAlerts));
                     refreshCommandCenter();
+                }, error => {
+                    console.log('Firebase onSnapshot failed with error, falling back to local storage:', error);
+                    refreshCommandCenter();
+                    if (!window.fallbackInterval) {
+                        window.fallbackInterval = setInterval(refreshCommandCenter, 3000);
+                    }
                 });
                 } catch (e) {
                     console.log('Firebase onSnapshot failed, falling back:', e);
                     refreshCommandCenter();
-                    setInterval(refreshCommandCenter, 3000);
+                    if (!window.fallbackInterval) {
+                        window.fallbackInterval = setInterval(refreshCommandCenter, 3000);
+                    }
                 }
             } else {
                 refreshCommandCenter();
@@ -873,6 +881,11 @@
                 // Optimization: Prevent destroying active map popups if no data changed
                 if (alertsStr === lastAlertDataHash && alertsStr !== '[]') return;
                 lastAlertDataHash = alertsStr;
+
+                // Instant real-time refresh of charts and statistics tables
+                if (typeof loadAlertStatistics === 'function') {
+                    loadAlertStatistics();
+                }
 
                 const alerts = JSON.parse(alertsStr);
                 
@@ -1039,6 +1052,13 @@
                 stopFlashing();
             }
         }
+
+        // Cross-tab real-time sync via HTML5 Storage Event
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'sosAlerts') {
+                refreshCommandCenter();
+            }
+        });
 
         document.addEventListener('DOMContentLoaded', initCommandCenter);
     </script>
